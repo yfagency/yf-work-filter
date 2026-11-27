@@ -137,6 +137,15 @@ bumped `version` in `window.yfWorkFilter`.
 
 ## History
 
+- v2.5.0 (2026-11-27) — the last row of the grid always fills. Whether it filled used to
+  depend on the tile count (each 2x2 adds 3 cells), so going from 75 to 79 projects left
+  2 empty cells bottom-left on desktop. Once every matching tile is on the page,
+  `layout()` dry-runs the packer and, if the last row has holes, turns the last 2x2s back
+  into 1x1s one at a time (up to cols-1) and keeps the first plan with none. Simulated for
+  10-90 tiles: desktop (5 cols) and tablet (4) have no holes from 20 tiles up. Phones
+  (3 cols) can't be evened out this way, because a 2x2 adds 3 cells, so they keep today's
+  behaviour. The 2px line between tiles is still the 1px white border on
+  `.collection-item-15`: don't remove it.
 - 2026-10-28 (Webflow only, script unchanged) — list view hover is ONE slider: a single
   colour block (`.yfl-follow`, made by the list view embed's script, behind every row)
   grows in from the entry edge, glides and stretches to whichever row is under the

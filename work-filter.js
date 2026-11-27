@@ -1,4 +1,4 @@
-/* YF - Work page grid + filter  ·  v2.4.0  (2026-10-28, ZF-PC)
+/* YF - Work page grid + filter  ·  v2.5.0  (2026-11-27, ZF-Laptop)
  * ---------------------------------------------------------------------------
  * Drives yfkk.co/work: the bento grid, the progressive reveal, and the filter.
  * An always-visible SEARCH BAR in the filter strip at the top of the grid (the
@@ -153,21 +153,44 @@ function init(){
     var big={},skip=0,TAIL=12;
     var noBigFrom=Math.max(0,matchedCount-TAIL);
     visible.forEach(function(_,i){if(skip>0){skip--;return;}if(i>0&&i%5===0&&i<noBigFrom){big[i]=1;skip=3;}});
-    var colH=new Array(cols).fill(0);
-    visible.forEach(function(item,i){
-      var span=big[i]?2:1,col=0,minH=Infinity,c;
-      if(span===2){
-        var found=-1,best=Infinity;
-        for(c=0;c<=cols-2;c++){if(Math.abs(colH[c]-colH[c+1])<0.5&&colH[c]<best){best=colH[c];found=c;}}
-        if(found<0){span=1;}else{col=found;minH=best;}
+    /* FULL LAST ROW (v2.5.0, 2026-11-27): whether the last row fills depends on
+       the tile count - each 2x2 adds 3 cells, so 79 projects left 2 empty cells
+       bottom-left on desktop. Once every matching tile is on the page, try
+       turning the LAST 2x2s back into 1x1s (one at a time, up to cols-1) and
+       keep the first plan with no empty cells. Plans are dry runs in grid
+       units, so nothing moves until the winner is applied. Phones (3 columns)
+       cannot always be evened out this way (3 cells per 2x2 is a multiple of 3);
+       the plan with the fewest holes wins there. */
+    function plan(bigs){
+      var h=new Array(cols).fill(0),out=[];
+      visible.forEach(function(_,i){
+        var span=bigs[i]?2:1,col=0,minH=Infinity,c;
+        if(span===2){
+          var found=-1,best=Infinity;
+          for(c=0;c<=cols-2;c++){if(h[c]===h[c+1]&&h[c]<best){best=h[c];found=c;}}
+          if(found<0){span=1;}else{col=found;minH=best;}
+        }
+        if(span===1){for(c=0;c<cols;c++){if(h[c]<minH){minH=h[c];col=c;}}}
+        out.push([col,minH,span]);
+        for(var c2=col;c2<col+span;c2++)h[c2]=minH+span;
+      });
+      var top=Math.max.apply(null,h.concat(0)),holes=0;h.forEach(function(v){holes+=top-v;});
+      return {cells:out,rows:top,holes:holes};
+    }
+    var best=plan(big);
+    if(best.holes>0&&visible.length>=matchedCount){
+      var keys=Object.keys(big).map(Number).sort(function(a,b){return b-a;}),trial={};
+      Object.keys(big).forEach(function(k){trial[k]=1;});
+      for(var d=0;d<Math.min(cols-1,keys.length)&&best.holes>0;d++){
+        delete trial[keys[d]];var p=plan(trial);if(p.holes<best.holes)best=p;
       }
-      if(span===1){for(c=0;c<cols;c++){if(colH[c]<minH){minH=colH[c];col=c;}}}
-      var size=cell*span+gap*(span-1);
+    }
+    best.cells.forEach(function(pc,i){
+      var item=visible[i],span=pc[2],size=cell*span+gap*(span-1);
       item.classList.toggle('yf-2x2',span===2);
-      item.style.width=size+'px';item.style.height=size+'px';item.style.left=(col*(cell+gap))+'px';item.style.top=minH+'px';
-      for(var c2=col;c2<col+span;c2++)colH[c2]=minH+size+gap;
+      item.style.width=size+'px';item.style.height=size+'px';item.style.left=(pc[0]*(cell+gap))+'px';item.style.top=(pc[1]*(cell+gap))+'px';
     });
-    list.style.height=Math.max.apply(null,colH.concat(0))+'px';
+    list.style.height=(best.rows*(cell+gap))+'px';
   }
   function computeBatch(){
     var cols=getCols();var cell=(list.offsetWidth||1200)/cols;
@@ -525,7 +548,7 @@ function init(){
   computeBatch();
   renderLimit=INITIAL;
   relayout();
-  window.yfWorkFilter={version:'2.4.0',state:function(){var o={q:q};FACETS.forEach(function(f){o[f]=picked(f);});return o;},count:function(){return matchedCount;}};
+  window.yfWorkFilter={version:'2.5.0',state:function(){var o={q:q};FACETS.forEach(function(f){o[f]=picked(f);});return o;},count:function(){return matchedCount;}};
 }
 if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',init);}else{init();}
 })();
